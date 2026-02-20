@@ -1,0 +1,797 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Number Slider Puzzle</title>
+  <style>
+    /* ── Reset ── */
+    *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+    /* ── Body & App ── */
+    body {
+      font-family: 'Segoe UI', system-ui, -apple-system, sans-serif;
+      background: #0f0f1a;
+      color: #e0e0f0;
+      min-height: 100vh;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      padding: 16px;
+    }
+
+    #app {
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 14px;
+      width: 100%;
+      max-width: 480px;
+    }
+
+    /* ── Header ── */
+    header h1 {
+      font-size: 26px;
+      font-weight: 800;
+      letter-spacing: 0.04em;
+      color: #c5cae9;
+      text-transform: uppercase;
+    }
+
+    /* ── Size Selector ── */
+    #size-selector {
+      display: flex;
+      gap: 8px;
+    }
+
+    .size-btn {
+      padding: 8px 16px;
+      border-radius: 8px;
+      border: 2px solid #2a2a4a;
+      background: #1a1a3e;
+      color: #9090c0;
+      cursor: pointer;
+      font-weight: 700;
+      font-size: 14px;
+      transition: background 150ms, border-color 150ms, color 150ms;
+      outline: none;
+    }
+
+    .size-btn:hover {
+      border-color: #5c6bc0;
+      color: #c5cae9;
+    }
+
+    .size-btn.active {
+      background: #3949ab;
+      border-color: #7986cb;
+      color: #fff;
+    }
+
+    /* ── Stats Bar ── */
+    #stats-bar {
+      display: flex;
+      gap: 40px;
+      background: #12122a;
+      border: 1px solid #2a2a4a;
+      border-radius: 10px;
+      padding: 10px 28px;
+    }
+
+    .stat {
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 2px;
+    }
+
+    .stat-label {
+      font-size: 10px;
+      text-transform: uppercase;
+      letter-spacing: 0.1em;
+      color: #5050a0;
+      font-weight: 600;
+    }
+
+    #timer-display {
+      font-family: 'Courier New', 'Lucida Console', monospace;
+      font-size: 24px;
+      font-weight: 700;
+      color: #e8eaf6;
+      min-width: 52px;
+      text-align: center;
+    }
+
+    #move-display {
+      font-size: 24px;
+      font-weight: 700;
+      color: #e8eaf6;
+      min-width: 40px;
+      text-align: center;
+    }
+
+    /* ── Board Wrapper ── */
+    #board-wrapper {
+      position: relative;
+      width: min(78vw, 400px);
+      aspect-ratio: 1;
+    }
+
+    /* ── Board ── */
+    #board {
+      position: relative;
+      width: 100%;
+      height: 100%;
+      background: #0a0a1a;
+      border-radius: 14px;
+      border: 2px solid #252545;
+      overflow: hidden;
+      outline: none;
+      box-shadow: 0 8px 32px rgba(0,0,0,0.5);
+    }
+
+    #board:focus-visible {
+      border-color: #5c6bc0;
+      box-shadow: 0 0 0 3px rgba(92,107,192,0.35);
+    }
+
+    /* ── Tiles ── */
+    .tile {
+      position: absolute;
+      top: 0;
+      left: 0;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      border-radius: 8px;
+      background: #1e3a5f;
+      color: #e8eaf6;
+      font-weight: 800;
+      user-select: none;
+      cursor: pointer;
+      /* GPU-accelerated: only transform changes, never layout */
+      transition: transform 120ms ease-out;
+      will-change: transform;
+      touch-action: manipulation;
+      -webkit-tap-highlight-color: transparent;
+      border: 1px solid #2a5080;
+      box-shadow: 0 2px 6px rgba(0,0,0,0.4), inset 0 1px 0 rgba(255,255,255,0.06);
+    }
+
+    .tile:hover {
+      background: #274d7a;
+      border-color: #3a6aa0;
+    }
+
+    .tile:active {
+      background: #1a3358;
+    }
+
+    .tile.empty {
+      background: transparent;
+      border: none;
+      box-shadow: none;
+      cursor: default;
+      pointer-events: none;
+    }
+
+    .tile.solved {
+      background: #1b5e20;
+      border-color: #2e7d32;
+      color: #c8e6c9;
+      box-shadow: 0 2px 6px rgba(0,0,0,0.4), inset 0 1px 0 rgba(255,255,255,0.08);
+    }
+
+    /* ── Win Overlay ── */
+    #win-overlay {
+      position: absolute;
+      inset: 0;
+      background: rgba(5, 5, 20, 0.88);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      border-radius: 12px;
+      z-index: 100;
+      animation: fade-in 300ms ease;
+      backdrop-filter: blur(4px);
+    }
+
+    #win-overlay[hidden] { display: none; }
+
+    @keyframes fade-in {
+      from { opacity: 0; transform: scale(0.94); }
+      to   { opacity: 1; transform: scale(1); }
+    }
+
+    #win-card {
+      text-align: center;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 10px;
+      padding: 8px;
+    }
+
+    #win-card h2 {
+      font-size: 38px;
+      font-weight: 900;
+      color: #ffd700;
+      letter-spacing: 0.02em;
+      text-shadow: 0 0 20px rgba(255,215,0,0.4);
+    }
+
+    #win-card p {
+      font-size: 16px;
+      color: #b0b0d0;
+    }
+
+    .record-msg {
+      font-size: 13px !important;
+      font-weight: 700;
+      color: #ffd700 !important;
+      min-height: 18px;
+    }
+
+    @keyframes record-flash {
+      0%   { color: #ffd700; text-shadow: 0 0 12px rgba(255,215,0,0.8); }
+      50%  { color: #ffb300; text-shadow: 0 0 4px rgba(255,179,0,0.4); }
+      100% { color: #ffd700; text-shadow: 0 0 12px rgba(255,215,0,0.8); }
+    }
+
+    .new-record { animation: record-flash 0.7s ease 3; }
+
+    /* ── Buttons ── */
+    #win-new-btn, #new-game-btn {
+      padding: 12px 28px;
+      background: #3949ab;
+      color: #fff;
+      border: none;
+      border-radius: 10px;
+      font-size: 15px;
+      font-weight: 700;
+      cursor: pointer;
+      transition: background 150ms, transform 100ms;
+      outline: none;
+      letter-spacing: 0.02em;
+    }
+
+    #win-new-btn:hover, #new-game-btn:hover {
+      background: #5c6bc0;
+    }
+
+    #win-new-btn:active, #new-game-btn:active {
+      transform: scale(0.97);
+    }
+
+    /* ── Controls ── */
+    #controls {
+      display: flex;
+      gap: 12px;
+    }
+
+    /* ── Records Panel ── */
+    #records-panel {
+      width: 100%;
+      background: #12122a;
+      border-radius: 12px;
+      padding: 16px 20px;
+      border: 1px solid #2a2a4a;
+    }
+
+    #records-panel h2 {
+      font-size: 12px;
+      text-transform: uppercase;
+      letter-spacing: 0.1em;
+      color: #5050a0;
+      font-weight: 700;
+      margin-bottom: 10px;
+      text-align: center;
+    }
+
+    #records-table {
+      width: 100%;
+      border-collapse: collapse;
+    }
+
+    #records-table th {
+      color: #5050a0;
+      font-size: 10px;
+      text-transform: uppercase;
+      letter-spacing: 0.08em;
+      padding: 4px 8px 8px;
+      text-align: center;
+      border-bottom: 1px solid #2a2a4a;
+    }
+
+    #records-table td {
+      text-align: center;
+      padding: 7px 8px;
+      color: #7080a0;
+      font-size: 14px;
+    }
+
+    #records-table tr.active-size td {
+      color: #c5cae9;
+      font-weight: 700;
+    }
+
+    #records-table tr.active-size td:first-child {
+      color: #7986cb;
+    }
+
+    /* ── Keyboard hint ── */
+    #keyboard-hint {
+      font-size: 11px;
+      color: #3a3a6a;
+      letter-spacing: 0.04em;
+    }
+
+    /* ── Responsive ── */
+    @media (max-width: 400px) {
+      #board-wrapper { width: 90vw; }
+      header h1 { font-size: 20px; }
+      .size-btn { padding: 7px 12px; font-size: 13px; }
+      #stats-bar { gap: 24px; padding: 8px 18px; }
+    }
+  </style>
+</head>
+<body>
+  <div id="app">
+
+    <header>
+      <h1>Slider Puzzle</h1>
+    </header>
+
+    <nav id="size-selector" aria-label="Grid size">
+      <button class="size-btn" data-size="3">3×3</button>
+      <button class="size-btn active" data-size="4">4×4</button>
+      <button class="size-btn" data-size="5">5×5</button>
+      <button class="size-btn" data-size="6">6×6</button>
+    </nav>
+
+    <div id="stats-bar" aria-label="Game stats">
+      <div class="stat">
+        <span class="stat-label">Time</span>
+        <span id="timer-display" aria-live="polite">0:00</span>
+      </div>
+      <div class="stat">
+        <span class="stat-label">Moves</span>
+        <span id="move-display" aria-live="polite">0</span>
+      </div>
+    </div>
+
+    <div id="board-wrapper">
+      <div id="board" role="grid" tabindex="0" aria-label="Puzzle board">
+        <!-- Tiles injected by JavaScript -->
+      </div>
+      <div id="win-overlay" hidden>
+        <div id="win-card">
+          <h2>Solved!</h2>
+          <p id="win-time"></p>
+          <p id="win-moves"></p>
+          <p id="win-record-msg" class="record-msg"></p>
+          <button id="win-new-btn">New Game</button>
+        </div>
+      </div>
+    </div>
+
+    <div id="controls">
+      <button id="new-game-btn">New Game</button>
+    </div>
+
+    <section id="records-panel" aria-label="Best records">
+      <h2>Best Records</h2>
+      <table id="records-table" aria-label="Records by grid size">
+        <thead>
+          <tr>
+            <th>Size</th>
+            <th>Best Time</th>
+            <th>Fewest Moves</th>
+          </tr>
+        </thead>
+        <tbody id="records-body">
+          <!-- Rows injected by JavaScript -->
+        </tbody>
+      </table>
+    </section>
+
+    <p id="keyboard-hint">Arrow keys · Click to move</p>
+
+  </div>
+
+  <script>
+    'use strict';
+
+    // ─────────────────────────────────────────────
+    //  STATE
+    // ─────────────────────────────────────────────
+
+    const state = {
+      size: 4,
+      board: [],
+      emptyIndex: 0,
+      moveCount: 0,
+      timerSeconds: 0,
+      timerInterval: null,
+      isRunning: false,
+      isSolved: false,
+      cellSize: 0,
+      gap: 6,
+      records: {}
+    };
+
+    // Map: tile value → DOM div element
+    let tileElements = {};
+
+    const SHUFFLE_MOVES = { 3: 80, 4: 200, 5: 400, 6: 600 };
+    const RECORDS_KEY = 'slider-records';
+    const SIZES = [3, 4, 5, 6];
+
+    // ─────────────────────────────────────────────
+    //  RECORDS
+    // ─────────────────────────────────────────────
+
+    function loadRecords() {
+      try {
+        const raw = localStorage.getItem(RECORDS_KEY);
+        state.records = raw ? JSON.parse(raw) : {};
+      } catch (_) {
+        state.records = {};
+      }
+      for (const s of SIZES) {
+        if (!state.records[s]) state.records[s] = { bestTime: null, bestMoves: null };
+      }
+    }
+
+    function saveRecords() {
+      try { localStorage.setItem(RECORDS_KEY, JSON.stringify(state.records)); } catch (_) {}
+    }
+
+    function updateRecord(size, time, moves) {
+      const rec = state.records[size];
+      let newTimeBest = false, newMovesBest = false;
+      if (rec.bestTime === null || time < rec.bestTime) { rec.bestTime = time; newTimeBest = true; }
+      if (rec.bestMoves === null || moves < rec.bestMoves) { rec.bestMoves = moves; newMovesBest = true; }
+      saveRecords();
+      return { newTimeBest, newMovesBest };
+    }
+
+    function renderRecordsTable() {
+      const tbody = document.getElementById('records-body');
+      tbody.innerHTML = '';
+      for (const s of SIZES) {
+        const rec = state.records[s];
+        const tr = document.createElement('tr');
+        if (s === state.size) tr.classList.add('active-size');
+        tr.innerHTML =
+          `<td>${s}×${s}</td>` +
+          `<td>${rec.bestTime !== null ? formatTime(rec.bestTime) : '—'}</td>` +
+          `<td>${rec.bestMoves !== null ? rec.bestMoves : '—'}</td>`;
+        tbody.appendChild(tr);
+      }
+    }
+
+    // ─────────────────────────────────────────────
+    //  BOARD LOGIC
+    // ─────────────────────────────────────────────
+
+    function createSolvedBoard(size) {
+      const n = size * size;
+      return Array.from({ length: n }, (_, i) => (i === n - 1 ? 0 : i + 1));
+    }
+
+    function getValidMoves(board, size, emptyIndex) {
+      const moves = [];
+      const row = Math.floor(emptyIndex / size);
+      const col = emptyIndex % size;
+      if (row > 0)        moves.push(emptyIndex - size);
+      if (row < size - 1) moves.push(emptyIndex + size);
+      if (col > 0)        moves.push(emptyIndex - 1);
+      if (col < size - 1) moves.push(emptyIndex + 1);
+      return moves;
+    }
+
+    function shuffle(size, numMoves) {
+      let board = createSolvedBoard(size);
+      let emptyIndex = board.length - 1;
+      let lastEmpty = -1; // position empty was at before last move (to avoid undo)
+
+      for (let i = 0; i < numMoves; i++) {
+        const valid = getValidMoves(board, size, emptyIndex);
+        const candidates = valid.filter(idx => idx !== lastEmpty);
+        const chosen = candidates[Math.floor(Math.random() * candidates.length)];
+        lastEmpty = emptyIndex;
+        board[emptyIndex] = board[chosen];
+        board[chosen] = 0;
+        emptyIndex = chosen;
+      }
+
+      return { board, emptyIndex };
+    }
+
+    function isSolved(board, size) {
+      const n = size * size;
+      for (let i = 0; i < n - 1; i++) {
+        if (board[i] !== i + 1) return false;
+      }
+      return board[n - 1] === 0;
+    }
+
+    // ─────────────────────────────────────────────
+    //  SIZING & TILE RENDERING
+    // ─────────────────────────────────────────────
+
+    function computeSizing() {
+      const boardEl = document.getElementById('board');
+      const boardSize = boardEl.clientWidth;
+      state.gap = 6;
+      state.cellSize = (boardSize - state.gap * (state.size + 1)) / state.size;
+    }
+
+    function positionTile(tileEl, boardIndex) {
+      const col = boardIndex % state.size;
+      const row = Math.floor(boardIndex / state.size);
+      const offset = state.cellSize + state.gap;
+      const x = state.gap + col * offset;
+      const y = state.gap + row * offset;
+      tileEl.style.transform = `translate(${x}px, ${y}px)`;
+    }
+
+    function positionAllTiles() {
+      const n = state.size * state.size;
+      for (let i = 0; i < n; i++) {
+        const value = state.board[i];
+        if (tileElements[value]) positionTile(tileElements[value], i);
+      }
+    }
+
+    function buildTiles() {
+      const boardEl = document.getElementById('board');
+      boardEl.innerHTML = '';
+      tileElements = {};
+
+      const n = state.size * state.size;
+      const fontSize = Math.max(12, Math.min(36, Math.floor(state.cellSize * 0.38)));
+
+      for (let value = 0; value < n; value++) {
+        const div = document.createElement('div');
+        div.className = 'tile' + (value === 0 ? ' empty' : '');
+        div.dataset.value = value;
+        div.style.width = state.cellSize + 'px';
+        div.style.height = state.cellSize + 'px';
+        div.style.fontSize = fontSize + 'px';
+        if (value !== 0) div.textContent = value;
+        boardEl.appendChild(div);
+        tileElements[value] = div;
+      }
+
+      positionAllTiles();
+    }
+
+    // ─────────────────────────────────────────────
+    //  CORE MOVE
+    // ─────────────────────────────────────────────
+
+    function moveTile(tileIndex) {
+      if (state.isSolved) return;
+      const valid = getValidMoves(state.board, state.size, state.emptyIndex);
+      if (!valid.includes(tileIndex)) return;
+
+      const movedValue = state.board[tileIndex];
+      const prevEmpty = state.emptyIndex;
+
+      // Update board array
+      state.board[state.emptyIndex] = movedValue;
+      state.board[tileIndex] = 0;
+      state.emptyIndex = tileIndex;
+
+      // Reposition only the two affected tiles
+      positionTile(tileElements[movedValue], prevEmpty);
+      positionTile(tileElements[0], tileIndex);
+
+      state.moveCount++;
+      renderMoveCount();
+
+      if (!state.isRunning) startTimer();
+
+      if (isSolved(state.board, state.size)) handleWin();
+    }
+
+    // ─────────────────────────────────────────────
+    //  TIMER
+    // ─────────────────────────────────────────────
+
+    function startTimer() {
+      if (state.timerInterval) return;
+      state.isRunning = true;
+      const startWall = Date.now() - state.timerSeconds * 1000;
+      state.timerInterval = setInterval(() => {
+        state.timerSeconds = Math.floor((Date.now() - startWall) / 1000);
+        renderTimer();
+      }, 500);
+    }
+
+    function stopTimer() {
+      clearInterval(state.timerInterval);
+      state.timerInterval = null;
+    }
+
+    function resetTimer() {
+      stopTimer();
+      state.timerSeconds = 0;
+      state.isRunning = false;
+      renderTimer();
+    }
+
+    function formatTime(s) {
+      return `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`;
+    }
+
+    function renderTimer() {
+      document.getElementById('timer-display').textContent = formatTime(state.timerSeconds);
+    }
+
+    function renderMoveCount() {
+      document.getElementById('move-display').textContent = state.moveCount;
+    }
+
+    // ─────────────────────────────────────────────
+    //  WIN
+    // ─────────────────────────────────────────────
+
+    function handleWin() {
+      stopTimer();
+      state.isSolved = true;
+
+      // Flash all tiles green
+      const n = state.size * state.size;
+      for (let v = 1; v < n; v++) {
+        if (tileElements[v]) tileElements[v].classList.add('solved');
+      }
+
+      const result = updateRecord(state.size, state.timerSeconds, state.moveCount);
+      renderRecordsTable();
+
+      setTimeout(() => showWinOverlay(state.timerSeconds, state.moveCount, result), 350);
+    }
+
+    function showWinOverlay(time, moves, result) {
+      document.getElementById('win-time').textContent = `Time: ${formatTime(time)}`;
+      document.getElementById('win-moves').textContent = `Moves: ${moves}`;
+      const msgs = [];
+      if (result.newTimeBest) msgs.push('New best time!');
+      if (result.newMovesBest) msgs.push('New fewest moves!');
+      const msgEl = document.getElementById('win-record-msg');
+      msgEl.textContent = msgs.join('  ');
+      if (msgs.length) msgEl.classList.add('new-record');
+      else msgEl.classList.remove('new-record');
+      document.getElementById('win-overlay').removeAttribute('hidden');
+    }
+
+    // ─────────────────────────────────────────────
+    //  GAME CONTROL
+    // ─────────────────────────────────────────────
+
+    function startNewGame(size) {
+      resetTimer();
+      state.size = size;
+      state.moveCount = 0;
+      state.isSolved = false;
+
+      const { board, emptyIndex } = shuffle(size, SHUFFLE_MOVES[size]);
+      state.board = board;
+      state.emptyIndex = emptyIndex;
+
+      computeSizing();
+      buildTiles();
+      renderMoveCount();
+      renderTimer();
+      renderRecordsTable();
+      setActiveSize(size);
+
+      document.getElementById('win-overlay').setAttribute('hidden', '');
+      document.getElementById('board').focus();
+    }
+
+    // ─────────────────────────────────────────────
+    //  KEYBOARD HANDLER
+    // ─────────────────────────────────────────────
+
+    function handleKeyDown(e) {
+      const { emptyIndex, size } = state;
+      const row = Math.floor(emptyIndex / size);
+      const col = emptyIndex % size;
+      let targetIndex = -1;
+
+      switch (e.key) {
+        case 'ArrowRight': if (col > 0)        targetIndex = emptyIndex - 1;    break; // tile left of empty slides right
+        case 'ArrowLeft':  if (col < size - 1) targetIndex = emptyIndex + 1;    break; // tile right of empty slides left
+        case 'ArrowDown':  if (row > 0)        targetIndex = emptyIndex - size; break; // tile above empty slides down
+        case 'ArrowUp':    if (row < size - 1) targetIndex = emptyIndex + size; break; // tile below empty slides up
+        default: return;
+      }
+
+      if (targetIndex !== -1) {
+        e.preventDefault();
+        moveTile(targetIndex);
+      }
+    }
+
+    // ─────────────────────────────────────────────
+    //  UI HELPERS
+    // ─────────────────────────────────────────────
+
+    function setActiveSize(size) {
+      document.querySelectorAll('.size-btn').forEach(btn => {
+        btn.classList.toggle('active', Number(btn.dataset.size) === size);
+      });
+    }
+
+    // ─────────────────────────────────────────────
+    //  INIT
+    // ─────────────────────────────────────────────
+
+    function init() {
+      loadRecords();
+      renderRecordsTable();
+
+      // Size buttons
+      document.querySelectorAll('.size-btn').forEach(btn => {
+        btn.addEventListener('click', () => startNewGame(Number(btn.dataset.size)));
+      });
+
+      // New game button
+      document.getElementById('new-game-btn').addEventListener('click', () => {
+        startNewGame(state.size);
+      });
+
+      // Win overlay new game
+      document.getElementById('win-new-btn').addEventListener('click', () => {
+        startNewGame(state.size);
+      });
+
+      // Keyboard
+      document.addEventListener('keydown', handleKeyDown);
+
+      // Tile clicks — event delegation on #board
+      document.getElementById('board').addEventListener('click', e => {
+        const tile = e.target.closest('.tile');
+        if (!tile || tile.classList.contains('empty')) return;
+        const value = Number(tile.dataset.value);
+        // Find board index of this tile value
+        const idx = state.board.indexOf(value);
+        moveTile(idx);
+      });
+
+      // Resize — recompute sizes and reposition all tiles
+      let resizeTimer;
+      window.addEventListener('resize', () => {
+        clearTimeout(resizeTimer);
+        resizeTimer = setTimeout(() => {
+          computeSizing();
+          const n = state.size * state.size;
+          const fontSize = Math.max(12, Math.min(36, Math.floor(state.cellSize * 0.38)));
+          for (let v = 0; v < n; v++) {
+            const el = tileElements[v];
+            if (el) {
+              el.style.width = state.cellSize + 'px';
+              el.style.height = state.cellSize + 'px';
+              el.style.fontSize = fontSize + 'px';
+            }
+          }
+          positionAllTiles();
+        }, 50);
+      });
+
+      // Start default 4x4 game
+      startNewGame(4);
+    }
+
+    if (document.readyState === 'loading') {
+      document.addEventListener('DOMContentLoaded', init);
+    } else {
+      init();
+    }
+  </script>
+</body>
+</html>
