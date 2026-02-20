@@ -572,10 +572,11 @@
     //  CORE MOVE
     // ─────────────────────────────────────────────
 
-    function moveTile(tileIndex) {
-      if (state.isSolved) return;
+    // Move a single adjacent tile into the empty space (low-level primitive)
+    function moveTileOnce(tileIndex) {
+      if (state.isSolved) return false;
       const valid = getValidMoves(state.board, state.size, state.emptyIndex);
-      if (!valid.includes(tileIndex)) return;
+      if (!valid.includes(tileIndex)) return false;
 
       const movedValue = state.board[tileIndex];
       const prevEmpty = state.emptyIndex;
@@ -593,6 +594,42 @@
       renderMoveCount();
 
       if (!state.isRunning) startTimer();
+
+      return true;
+    }
+
+    // Move a tile by sliding the whole line between it and the empty space.
+    // Works for any tile in the same row or column as the empty space.
+    function moveTile(tileIndex) {
+      if (state.isSolved) return;
+
+      const emptyRow = Math.floor(state.emptyIndex / state.size);
+      const emptyCol = state.emptyIndex % state.size;
+      const tileRow  = Math.floor(tileIndex / state.size);
+      const tileCol  = tileIndex % state.size;
+
+      let steps = []; // ordered list of board indices to move into empty, one by one
+
+      if (tileRow === emptyRow) {
+        // Same row — slide horizontally
+        const dir = tileCol > emptyCol ? 1 : -1; // direction from empty toward tile
+        for (let col = emptyCol + dir; dir > 0 ? col <= tileCol : col >= tileCol; col += dir) {
+          steps.push(tileRow * state.size + col);
+        }
+      } else if (tileCol === emptyCol) {
+        // Same column — slide vertically
+        const dir = tileRow > emptyRow ? 1 : -1;
+        for (let row = emptyRow + dir; dir > 0 ? row <= tileRow : row >= tileRow; row += dir) {
+          steps.push(row * state.size + tileCol);
+        }
+      } else {
+        // Not in line — do nothing
+        return;
+      }
+
+      for (const step of steps) {
+        moveTileOnce(step);
+      }
 
       if (isSolved(state.board, state.size)) handleWin();
     }
