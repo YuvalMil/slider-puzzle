@@ -590,11 +590,6 @@
       positionTile(tileElements[movedValue], prevEmpty);
       positionTile(tileElements[0], tileIndex);
 
-      state.moveCount++;
-      renderMoveCount();
-
-      if (!state.isRunning) startTimer();
-
       return true;
     }
 
@@ -630,6 +625,12 @@
       for (const step of steps) {
         moveTileOnce(step);
       }
+
+      // Count the whole action as 1 move, regardless of how many tiles slid
+      state.moveCount++;
+      renderMoveCount();
+
+      if (!state.isRunning) startTimer();
 
       if (isSolved(state.board, state.size)) handleWin();
     }
